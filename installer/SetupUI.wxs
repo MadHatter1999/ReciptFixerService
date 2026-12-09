@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Receipt Guardian setup wizard:
+    Welcome -> Receipt printer (queue, share for the server, form fix) -> CounterPoint database (SQL login, test) -> Ready -> Finish
+  Finish offers "Show what setup did" (ReceiptGuardian.exe -msi-summary).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <UI Id="RG_UI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes" />
+      <TextStyle Id="RG_Font_Note" FaceName="Tahoma" Size="8" Red="96" Green="96" Blue="96" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="WelcomeDlg" />
+      <DialogRef Id="MaintenanceWelcomeDlg" />
+      <DialogRef Id="MaintenanceTypeDlg" />
+      <DialogRef Id="VerifyReadyDlg" />
+
+      <!-- ============================================================ Receipt printer -->
+      <Dialog Id="RG_PrinterDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="NewDialog" Value="RG_DatabaseDlg" />
+        </Control>
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="WelcomeDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="290" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Receipt printer" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="Where corrected receipts print, and who can print through Receipt Guardian." />
+
+        <Control Id="DestLabel" Type="Text" X="20" Y="54" Width="330" Height="10" Text="&amp;Real receipt printer on this PC (as named in Windows):" />
+        <Control Id="Dest" Type="Edit" X="20" Y="66" Width="330" Height="18" Property="DESTPRINTER" Text="{120}" />
+        <Control Id="QueueLabel" Type="Text" X="20" Y="91" Width="330" Height="10" Text="&amp;New printer for CounterPoint to print to (created by setup):" />
+        <Control Id="Queue" Type="Edit" X="20" Y="103" Width="330" Height="18" Property="QUEUENAME" Text="{60}" />
+
+        <Control Id="Share" Type="CheckBox" X="20" Y="130" Width="330" Height="15" Property="SHAREQUEUE" CheckBoxValue="1"
+                 Text="&amp;Share it on the network so the server can print to it" />
+        <Control Id="ShareNote" Type="Text" X="34" Y="146" Width="316" Height="20" NoPrefix="yes"
+                 Text="{\RG_Font_Note}Tick when CounterPoint on the server (or another PC) prints receipts here. Shared under the same name; receipts are rendered on this PC so they arrive complete." />
+
+        <Control Id="FixForm" Type="CheckBox" X="20" Y="175" Width="330" Height="15" Property="FIXFORM" CheckBoxValue="1"
+                 Text="&amp;Fix CounterPoint's Receipt1TM-T88 form on this PC (barcode and total lines)" />
+        <Control Id="FixNote" Type="Text" X="34" Y="191" Width="316" Height="20" NoPrefix="yes"
+                 Text="{\RG_Font_Note}Close CounterPoint first. The original is kept as Receipt1TM-T88.rpt.before-receipt-guardian." />
+      </Dialog>
+
+      <!-- ============================================================ CounterPoint database -->
+      <Dialog Id="RG_DatabaseDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="SpawnDialog" Value="RG_SqlMissingDlg" Condition="UPDATEDB AND (NOT SQLSERVER OR NOT SQLDATABASE)" />
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Condition="NOT UPDATEDB OR (SQLSERVER AND SQLDATABASE)" />
+        </Control>
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="RG_PrinterDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="290" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}CounterPoint database" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="Point CounterPoint's receipt, pay-in/out and void forms at the new printer." />
+
+        <Control Id="UpdateDb" Type="CheckBox" X="20" Y="50" Width="330" Height="15" Property="UPDATEDB" CheckBoxValue="1"
+                 Text="&amp;Update CounterPoint's form printers during setup" />
+
+        <Control Id="ServerLabel" Type="Text" X="20" Y="70" Width="200" Height="10" Text="SQL Ser&amp;ver (e.g. SERVER or SERVER\INSTANCE):"
+                 DisableCondition="NOT UPDATEDB" EnableCondition="UPDATEDB" />
+        <Control Id="Server" Type="Edit" X="20" Y="81" Width="200" Height="18" Property="SQLSERVER" Text="{120}"
+                 DisableCondition="NOT UPDATEDB" EnableCondition="UPDATEDB" />
+        <Control Id="DbLabel" Type="Text" X="230" Y="70" Width="120" Height="10" Text="Company &amp;database:"
+                 DisableCondition="NOT UPDATEDB" EnableCondition="UPDATEDB" />
+        <Control Id="Db" Type="Edit" X="230" Y="81" Width="120" Height="18" Property="SQLDATABASE" Text="{120}"
+                 DisableCondition="NOT UPDATEDB" EnableCondition="UPDATEDB" />
+
+        <Control Id="Auth" Type="RadioButtonGroup" X="20" Y="104" Width="330" Height="15" Property="RGAUTH"
+                 DisableCondition="NOT UPDATEDB" EnableCondition="UPDATEDB">
+          <RadioButtonGroup Property="RGAUTH">
+            <RadioButton Value="sql" X="0" Y="0" Width="110" Height="15" Text="SQL Server &amp;login" />
+            <RadioButton Value="windows" X="120" Y="0" Width="210" Height="15" Text="&amp;Windows login (the user running setup)" />
+          </RadioButtonGroup>
+        </Control>
+
+        <Control Id="UserLabel" Type="Text" X="20" Y="124" Width="160" Height="10" Text="L&amp;ogin:"
+                 DisableCondition="NOT UPDATEDB OR RGAUTH = &quot;windows&quot;" EnableCondition="UPDATEDB AND RGAUTH &lt;&gt; &quot;windows&quot;" />
+        <Control Id="User" Type="Edit" X="20" Y="135" Width="160" Height="18" Property="SQLUSER" Text="{128}"
+                 DisableCondition="NOT UPDATEDB OR RGAUTH = &quot;windows&quot;" EnableCondition="UPDATEDB AND RGAUTH &lt;&gt; &quot;windows&quot;" />
+        <Control Id="PwLabel" Type="Text" X="190" Y="124" Width="160" Height="10" Text="&amp;Password:"
+                 DisableCondition="NOT UPDATEDB OR RGAUTH = &quot;windows&quot;" EnableCondition="UPDATEDB AND RGAUTH &lt;&gt; &quot;windows&quot;" />
+        <Control Id="Pw" Type="Edit" X="190" Y="135" Width="160" Height="18" Property="SQLPASSWORD" Password="yes" Text="{128}"
+                 DisableCondition="NOT UPDATEDB OR RGAUTH = &quot;windows&quot;" EnableCondition="UPDATEDB AND RGAUTH &lt;&gt; &quot;windows&quot;" />
+
+        <Control Id="PrnLabel" Type="Text" X="20" Y="158" Width="330" Height="10" NoPrefix="yes"
+                 Text="Printer name CounterPoint will use (leave blank for \\this PC's IP address\new printer):"
+                 DisableCondition="NOT UPDATEDB" EnableCondition="UPDATEDB" />
+        <Control Id="Prn" Type="Edit" X="20" Y="169" Width="330" Height="18" Property="CPPRINTER" Text="{100}"
+                 DisableCondition="NOT UPDATEDB" EnableCondition="UPDATEDB" />
+
+        <Control Id="Test" Type="PushButton" X="20" Y="196" Width="80" Height="17" Text="&amp;Test connection"
+                 DisableCondition="NOT UPDATEDB" EnableCondition="UPDATEDB">
+          <Publish Event="DoAction" Value="RG_TestSql" />
+        </Control>
+        <Control Id="TestNote" Type="Text" X="108" Y="194" Width="242" Height="30" NoPrefix="yes"
+                 Text="{\RG_Font_Note}Shows which forms will change. Nothing is changed until you click Install. The old printer names are kept in dbo.RG_BAK_PS_FRM_GRP_FRM." />
+      </Dialog>
+
+      <Dialog Id="RG_SqlMissingDlg" Width="260" Height="85" Title="[ProductName] Setup">
+        <Control Id="Ok" Type="PushButton" X="102" Y="57" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUIOK)">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Text" Type="Text" X="15" Y="15" Width="230" Height="30" NoPrefix="yes"
+                 Text="Enter the SQL Server and the company database, or untick 'Update CounterPoint's form printers during setup'." />
+      </Dialog>
+
+      <!-- ============================================================ navigation -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="RG_PrinterDlg" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed AND PATCH" />
+
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="RG_DatabaseDlg" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed AND NOT PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="3" Condition="Installed AND PATCH" />
+
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="RG_Summary" Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+    </UI>
+
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Show what setup did" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+
+    <UIRef Id="WixUI_Common" />
+  </Fragment>
+</Wix>

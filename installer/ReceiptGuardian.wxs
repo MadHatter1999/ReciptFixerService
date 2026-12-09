@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Receipt Guardian - Windows Installer package for the PC the receipt printer is attached to.
+  Build: installer\build-msi.cmd
+
+  Installs natively: program files, the ReceiptGuardian service (auto start at boot, restart on failure), the tray icon
+  at every logon (HKLM Run), the Start-menu shortcut and the Code 39 barcode font (kept on uninstall - the fixed
+  receipt form uses it). Custom actions (ReceiptGuardian.exe) do what Windows Installer cannot:
+    RG_Prepare    remove an older Install.cmd/zip installation, close tray icons
+    RG_Configure  create/repair the "Receipt Guardian" interception queue for DESTPRINTER, optionally share it,
+                  fix CounterPoint's Receipt1TM-T88.rpt (FIXFORM=1); never fails the install - results go to the log
+    RG_Remove     on uninstall/upgrade: close tray icons, release the queue (it keeps printing uncorrected)
+    RG_StartTray  start the tray icon for the installing user
+
+  Properties (msiexec /i ReceiptGuardian.msi PROPERTY=value ... /qn):
+    DESTPRINTER  real receipt printer queue          default "EPSON TM-T88VII Receipt"
+    QUEUENAME    interception queue CounterPoint uses default "Receipt Guardian"
+    FIXFORM      1 = fix Receipt1TM-T88.rpt          default 1
+    SHAREQUEUE   1 = share the queue for other PCs   default 1 (0 = do not share)
+    UPDATEDB     1 = point CounterPoint form printers at the queue (needs SQLSERVER and SQLDATABASE)  default 1
+    SQLSERVER    SQL Server holding the company database, e.g. SERVER or SERVER\INSTANCE (remembered)
+    SQLDATABASE  company database                    default "DartBookEx" (remembered)
+    SQLAUTH      sql | windows                       default sql (remembered)
+    SQLUSER / SQLPASSWORD  SQL login (login remembered, password never stored)
+    CPPRINTER    printer name written to CounterPoint  default \\<this PC IPv4>\<QUEUENAME>
+  Example: msiexec /i ReceiptGuardian.msi /qn SQLSERVER=SERVER SQLUSER=sa SQLPASSWORD=secret
+  The setup wizard is in SetupUI.wxs.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="Receipt Guardian"
+           Manufacturer="Receipt Guardian"
+           Version="$(var.Version)"
+           UpgradeCode="71B19DE0-5E50-4D12-81EE-EF933FF26C45"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <SummaryInformation Description="Receipt Guardian - corrects NCR CounterPoint receipts before they reach the receipt printer" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="printer.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPCOMMENTS" Value="Receipt correction service and tray icon. Log: %ProgramData%\ReceiptGuardian\logs" />
+
+    <Property Id="DESTPRINTER" Value="EPSON TM-T88VII Receipt" Secure="yes" />
+    <Property Id="QUEUENAME" Value="Receipt Guardian" Secure="yes" />
+    <Property Id="FIXFORM" Value="1" Secure="yes" />
+    <Property Id="SHAREQUEUE" Value="1" Secure="yes" />
+    <Property Id="UPDATEDB" Value="1" Secure="yes" />
+    <Property Id="SQLSERVER" Secure="yes" />
+    <Property Id="SQLDATABASE" Secure="yes" />
+    <Property Id="SQLAUTH" Secure="yes" />
+    <!-- RGAUTH drives the wizard radio buttons: command-line SQLAUTH wins, then the remembered choice, then "sql". -->
+    <Property Id="RGAUTH" Value="sql" Secure="yes" />
+    <Property Id="SQLUSER" Secure="yes" />
+    <Property Id="SQLPASSWORD" Secure="yes" Hidden="yes" />
+    <Property Id="CPPRINTER" Secure="yes" />
+
+    <!-- SQL settings of the previous install (never the password); values given on the command line win. -->
+    <Property Id="RG_SAVED_SQLSERVER"><RegistrySearch Id="SavedSqlServer" Root="HKLM" Key="SOFTWARE\ReceiptGuardian\Setup" Name="SqlServer" Type="raw" Bitness="always64" /></Property>
+    <Property Id="RG_SAVED_SQLDATABASE"><RegistrySearch Id="SavedSqlDatabase" Root="HKLM" Key="SOFTWARE\ReceiptGuardian\Setup" Name="SqlDatabase" Type="raw" Bitness="always64" /></Property>
+    <Property Id="RG_SAVED_SQLAUTH"><RegistrySearch Id="SavedSqlAuth" Root="HKLM" Key="SOFTWARE\ReceiptGuardian\Setup" Name="SqlAuth" Type="raw" Bitness="always64" /></Property>
+    <Property Id="RG_SAVED_SQLUSER"><RegistrySearch Id="SavedSqlUser" Root="HKLM" Key="SOFTWARE\ReceiptGuardian\Setup" Name="SqlUser" Type="raw" Bitness="always64" /></Property>
+    <SetProperty Action="RG_UseSavedSqlServer" Id="SQLSERVER" Value="[RG_SAVED_SQLSERVER]" After="AppSearch" Sequence="first" Condition="NOT SQLSERVER AND RG_SAVED_SQLSERVER" />
+    <SetProperty Action="RG_UseSavedSqlDatabase" Id="SQLDATABASE" Value="[RG_SAVED_SQLDATABASE]" After="RG_UseSavedSqlServer" Sequence="first" Condition="NOT SQLDATABASE AND RG_SAVED_SQLDATABASE" />
+    <SetProperty Action="RG_UseSavedSqlAuth" Id="RGAUTH" Value="[RG_SAVED_SQLAUTH]" After="RG_UseSavedSqlDatabase" Sequence="first" Condition="NOT SQLAUTH AND RG_SAVED_SQLAUTH" />
+    <SetProperty Action="RG_UseCmdSqlAuth" Id="RGAUTH" Value="[SQLAUTH]" After="RG_UseSavedSqlAuth" Sequence="first" Condition="SQLAUTH" />
+    <SetProperty Action="RG_UseSavedSqlUser" Id="SQLUSER" Value="[RG_SAVED_SQLUSER]" After="RG_UseCmdSqlAuth" Sequence="first" Condition="NOT SQLUSER AND RG_SAVED_SQLUSER" />
+    <SetProperty Action="RG_DefaultSqlDatabase" Id="SQLDATABASE" Value="DartBookEx" After="RG_UseSavedSqlUser" Sequence="first" Condition="NOT SQLDATABASE" />
+    <SetProperty Action="RG_DefaultSqlUser" Id="SQLUSER" Value="sa" After="RG_DefaultSqlDatabase" Sequence="first" Condition="NOT SQLUSER" />
+
+    <!-- Copy of the exe the cleanup actions run from, so they work before files are installed / after they are removed. -->
+    <Binary Id="RGTool" SourceFile="package\ReceiptGuardian.exe" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="ReceiptGuardian" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="FontsFolder" />
+
+    <Feature Id="Main" Title="Receipt Guardian" Level="1">
+      <Component Id="MainExe" Directory="INSTALLFOLDER" Bitness="always64">
+        <File Id="RGExe" Source="package\ReceiptGuardian.exe" KeyPath="yes" />
+        <ServiceInstall Id="RGService" Name="ReceiptGuardian" DisplayName="Receipt Guardian"
+                        Description="Corrects receipt print jobs (width, margins, paper feed) between the POS and the receipt printer."
+                        Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem" Arguments="--service">
+          <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="restart"
+                              RestartServiceDelayInSeconds="5" ResetPeriodInDays="1" />
+        </ServiceInstall>
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <ServiceControl Id="RGServiceControl" Name="ReceiptGuardian" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+        <!-- Tray icon for every user at logon. -->
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="ReceiptGuardianTray"
+                       Type="string" Value="&quot;[#RGExe]&quot; --tray" />
+      </Component>
+
+      <Component Id="SetupMemory" Directory="INSTALLFOLDER" Bitness="always64">
+        <RegistryKey Root="HKLM" Key="SOFTWARE\ReceiptGuardian\Setup">
+          <RegistryValue Name="SqlServer" Type="string" Value="[SQLSERVER]" KeyPath="yes" />
+          <RegistryValue Name="SqlDatabase" Type="string" Value="[SQLDATABASE]" />
+          <RegistryValue Name="SqlAuth" Type="string" Value="[RGAUTH]" />
+          <RegistryValue Name="SqlUser" Type="string" Value="[SQLUSER]" />
+        </RegistryKey>
+      </Component>
+
+      <Component Id="AppConfig" Directory="INSTALLFOLDER" Bitness="always64">
+        <File Source="package\ReceiptGuardian.exe.config" />
+      </Component>
+      <Component Id="Readme" Directory="INSTALLFOLDER" Bitness="always64">
+        <File Source="package\README.md" />
+      </Component>
+      <Component Id="FormScript" Directory="INSTALLFOLDER" Bitness="always64">
+        <File Source="package\site\FixReceiptForm.ps1" />
+      </Component>
+
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Bitness="always64">
+        <Shortcut Id="RGShortcut" Name="Receipt Guardian" Description="Receipt Guardian settings and preview"
+                  Target="[#RGExe]" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\ReceiptGuardian" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+
+      <!-- Kept on uninstall: CounterPoint's fixed receipt form draws its barcode with this font. -->
+      <Component Id="BarcodeFont" Directory="FontsFolder" Permanent="yes" Bitness="always64">
+        <File Source="package\site\LibreBarcode39Text-Regular.ttf" TrueType="yes" />
+      </Component>
+    </Feature>
+
+    <CustomAction Id="RG_Prepare" BinaryRef="RGTool" ExeCommand="--msi-prepare"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="RG_Configure" FileRef="RGExe"
+                  ExeCommand="--msi-configure &quot;[DESTPRINTER]&quot; &quot;[QUEUENAME]&quot; [FIXFORM] [SHAREQUEUE]"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="RG_Remove" BinaryRef="RGTool" ExeCommand="--msi-remove &quot;[UPGRADINGPRODUCTCODE]&quot;"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <!-- Runs as the installing user (for the Windows-login option); the password goes last and is read verbatim after " -pw ". -->
+    <CustomAction Id="RG_Database" FileRef="RGExe" HideTarget="yes"
+                  ExeCommand="--msi-database &quot;[SQLSERVER]&quot; &quot;[SQLDATABASE]&quot; [RGAUTH] &quot;[SQLUSER]&quot; &quot;[CPPRINTER]&quot; &quot;[QUEUENAME]&quot; &quot;[DESTPRINTER]&quot; --pw &quot;[SQLPASSWORD]&quot;"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <!-- Wizard "Test connection" button: read-only, shows what would change. -->
+    <CustomAction Id="RG_TestSql" BinaryRef="RGTool" HideTarget="yes"
+                  ExeCommand="--msi-sqltest &quot;[SQLSERVER]&quot; &quot;[SQLDATABASE]&quot; [RGAUTH] &quot;[SQLUSER]&quot; &quot;[CPPRINTER]&quot; &quot;[QUEUENAME]&quot; &quot;[DESTPRINTER]&quot; --pw &quot;[SQLPASSWORD]&quot;"
+                  Execute="immediate" Return="ignore" />
+    <CustomAction Id="RG_Summary" FileRef="RGExe" ExeCommand="--msi-summary" Execute="immediate" Return="asyncNoWait" />
+    <CustomAction Id="RG_StartTray" FileRef="RGExe" ExeCommand="--tray"
+                  Execute="immediate" Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <Custom Action="RG_Prepare" Before="InstallFiles" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
+      <Custom Action="RG_Configure" After="StartServices" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
+      <Custom Action="RG_Database" After="RG_Configure" Condition="UPDATEDB AND SQLSERVER AND SQLDATABASE AND NOT Installed AND NOT (REMOVE~=&quot;ALL&quot;)" />
+      <Custom Action="RG_Remove" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="RG_StartTray" After="InstallFinalize" Condition="NOT (REMOVE~=&quot;ALL&quot;) AND UserSID &lt;&gt; &quot;S-1-5-18&quot;" />
+    </InstallExecuteSequence>
+
+    <UIRef Id="RG_UI" />
+  </Package>
+</Wix>

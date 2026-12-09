@@ -1,0 +1,95 @@
+Destination profile: 72.2 mm printable (512 dots @ 180 dpi) (manual)
+
+== EMF spool container round-trip
+  ok   one page
+  ok   document name
+  ok   detected as EMF spool
+
+== Misformatted CounterPoint-style receipt is corrected
+Format: EMF (Windows GDI spool, NT EMF 1.008)
+Printer: 72.2 mm printable (512 dots @ 180 dpi) (manual)
+Result: CORRECTED
+  - content extended 8.8 mm past the printable edge and would have been cut off
+  - left margin of 9.0 mm reduced
+  - scaled to 98% to fit 70.2 mm
+  - 1 oversized blank gap(s) reduced to 8 mm (165 mm of paper saved)
+  i Page 1: printer-resident fonts used: Control.
+  i Content spans 9.0 to 81.0 mm (72.0 mm wide); printer prints 72.2 mm.
+
+  ok   job changed
+  ok   scaled to fit (0.976)
+  ok   footer gap collapsed (receipt 129 mm long, was 297 mm page)
+  ok   original preview shows content beyond the printable width (cut off)
+  ok   corrected left edge 7 dots inside margin
+  ok   corrected right edge 506 dots inside printable 512
+  ok   right-aligned amounts reach the right side (not lost)
+  ok   no excessive top margin (3.5 mm)
+  ok   printer control-font run (cut) detected
+  ok   control-font run kept in the output (cut preserved)
+
+== Correctly formatted receipt passes unchanged
+Format: EMF (Windows GDI spool, NT EMF 1.008)
+Printer: 72.2 mm printable (512 dots @ 180 dpi) (manual)
+Result: unchanged
+  i Content spans 2.0 to 70.0 mm (68.0 mm wide); printer prints 72.2 mm.
+  i Receipt is correctly formatted - passed through unchanged.
+
+  ok   identity plan
+
+== Content missing upstream is reported, not guessed
+Format: EMF (Windows GDI spool, NT EMF 1.008)
+Printer: 72.2 mm printable (512 dots @ 180 dpi) (manual)
+Result: unchanged
+Content already missing before interception (fix upstream, not guessed):
+  ! Page 1: "OLD MAN AND THE SEA (PB)" is clipped by its report field box (only 14 of 24 characters fit). This happens in the receipt form before the job reaches the printer; enlarge the field or enable 'Can Grow' in the form.
+  ! Page 1: a numeric field printed as "#####". The report replaced the value with '#' because its field is too narrow in the CounterPoint receipt form (.rpt). The amount is not in the print job; widen the field in the form.
+  i Content spans 2.0 to 70.0 mm (68.0 mm wide); printer prints 72.2 mm.
+  i Receipt is correctly formatted - passed through unchanged.
+
+  ok   '#####' amount reported as upstream
+  ok   clipped field reported as upstream
+
+== Raster output mode produces a 512-dot ESC/POS image
+  ok   output parses
+  ok   raster width 512 <= 512
+  ok   ends with cut
+  ok   raster length 130 mm (no excess feed)
+
+== ESC/POS drawer kick (CounterPoint generic drawer) passes byte-for-byte
+  ok   control-only, unchanged
+  ok   identical bytes
+
+== ESC/POS text receipt: margin, long lines and feed corrected
+Format: RAW ESC/POS
+Printer: 72.2 mm printable (512 dots @ 180 dpi) (manual)
+Result: CORRECTED
+  - left margin 16.9 mm reduced to 1.0 mm
+  - 3 over-long line(s) switched to the narrow font so amounts are not wrapped
+  - 94 mm of excess paper feed removed
+
+  ok   changed
+  ok   GS L reduced to 1 mm
+  ok   over-long lines switched to font B
+  ok   drawer and cut preserved
+  ok   blank lines reduced
+
+== Well-formed ESC/POS receipt is forwarded byte-for-byte
+  ok   identical bytes
+
+== ESC/POS raster wider than the paper is re-fitted (APD-style bands)
+Format: RAW ESC/POS
+Printer: 72.2 mm printable (512 dots @ 180 dpi) (manual)
+Result: CORRECTED
+  - graphics 90.3 mm wide re-fitted to the 72.2 mm printable width (89%)
+  - 101 mm of excess paper feed removed
+
+  ok   changed
+  ok   output parses
+  ok   all graphics within printable width
+  ok   graphics content retained (scaled, not cropped)
+  ok   cut preserved
+
+== Unknown / XPS data is forwarded unchanged
+  ok   XPS detected, unchanged
+
+RESULT: 34 passed, 0 failed

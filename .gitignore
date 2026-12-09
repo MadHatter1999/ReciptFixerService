@@ -1,0 +1,47 @@
+# Build output
+bin/
+obj/
+*.wixpdb
+*.wixobj
+
+# Release artefacts (attach these to a GitHub release instead)
+dist/
+# Copied in by installer\build-msi.cmd
+package/ReceiptGuardian.exe
+
+# Output the package scripts write next to themselves
+package/diagnostics/
+package/results/
+package/site/diagnostics/
+
+# Captured print jobs and receipt images can hold real customer data.
+# Keep them out of the repo; only the synthetic images in package/samples/ are tracked.
+/*.png
+/*.jpg
+*.spl
+*.prn
+*.emf
+*.bin
+!package/samples/*.png
+
+# Site reports (machine names, IPs, users)
+RG-*.txt
+setup-report.txt
+*.log
+
+# Secrets that should never be committed
+*.pfx
+*.p12
+*.snk
+*.key
+.env
+*.publishsettings
+
+# Editors and OS
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
